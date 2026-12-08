@@ -1,1 +1,3 @@
-stqdm
+pandas>=1.5
+streamlit>=1.27
+stqdm>=0.0.5
