@@ -104,51 +104,75 @@ def display_question(voc, responses, key=""):
 
 ################################################################
 
+LANG_LABELS = {"francais": "Français", "anglais": "Anglais"}
+
+
+def display_flashcard(responses, prompt_lang, solution_lang):
+    question = responses[prompt_lang]
+    solution = responses[solution_lang]
+    if "show_solution" not in st.session_state:
+        st.session_state["show_solution"] = False
+
+    left, mid, right = st.columns([1, 3, 1])
+    with mid:
+        if st.button(question, use_container_width=True, key="flip_card"):
+            st.session_state["show_solution"] = not st.session_state["show_solution"]
+        if st.session_state["show_solution"]:
+            st.info(solution)
+
+
+def _step(delta):
+    st.session_state["show_solution"] = False
+    n = len(st.session_state["questions"])
+    st.session_state["current_question"] = max(
+        0, min(st.session_state["current_question"] + delta, n - 1)
+    )
+
 
 def main(N):
-    if "points" not in st.session_state:
-        st.session_state["points"] = 0
-
-    points = st.session_state["points"]
     if "current_question" not in st.session_state:
         st.session_state["current_question"] = 0
+    if "show_solution" not in st.session_state:
+        st.session_state["show_solution"] = False
 
     i = st.session_state["current_question"]
     questions = st.session_state["questions"]
 
-    progress_text = f"question {i}/{N}"
+    prompt_lang = st.radio(
+        "Sens de la question",
+        options=list(LANG_LABELS),
+        format_func=LANG_LABELS.get,
+        horizontal=True,
+        key="prompt_lang",
+    )
+    solution_lang = "anglais" if prompt_lang == "francais" else "francais"
+
+    prev_col, next_col = st.columns(2)
+    prev_col.button(
+        "← Précédent",
+        on_click=_step,
+        args=(-1,),
+        use_container_width=True,
+        disabled=i == 0,
+    )
+    next_col.button(
+        "Suivant →",
+        on_click=_step,
+        args=(1,),
+        use_container_width=True,
+        disabled=i == len(questions) - 1,
+    )
+
+    progress_text = f"question {i + 1}/{len(questions)}"
     my_bar = st.progress(0, progress_text)
-    my_bar.progress(i / len(questions), text=progress_text)
-    points_text = f"points: {points}/{N}"
-    points_bar = st.progress(0, points_text)
-    points_bar.progress(points / N, text=points_text)
+    my_bar.progress((i + 1) / len(questions), text=progress_text)
 
-    if "first_shot" not in st.session_state:
-        st.session_state["first_shot"] = 0
-
-    if st.session_state["current_question"] < len(questions):
+    if i < len(questions):
         voc = questions[i]
         reponses = find_answers(voc)
-        display_question(voc, reponses)
-
+        display_flashcard(reponses, prompt_lang, solution_lang)
     else:
-        st.markdown("---")
-        st.write("## Points: " + str(points) + "/" + str(N))
-        st.write("## Ta note: " + str(int(points / N * 12) / 2))
-        st.markdown("---")
-
-    st.components.v1.html(
-        """
-        <div>some hidden container</div>
-        <script>
-            var input = window.parent.document.querySelectorAll("input[type=text]");
-            for (var i = 0; i < input.length; ++i) {{
-                input[i].focus();
-            }}
-    </script>
-    """,
-        height=0,
-    )
+        st.success("Fin des questions")
 
 
 ################################################################
